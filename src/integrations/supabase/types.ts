@@ -3194,6 +3194,10 @@ export type Database = {
       }
     }
     Functions: {
+      accountant_section_allowed: {
+        Args: { _section: string }
+        Returns: boolean
+      }
       admin_active_sessions: {
         Args: { p_minutes?: number }
         Returns: {

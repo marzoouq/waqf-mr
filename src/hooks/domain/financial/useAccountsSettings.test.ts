@@ -50,12 +50,12 @@ describe('useAccountsSettings', () => {
     expect(r.zakatAmount).toBe(0);
   });
 
-  it('يرفض نسبة ناظر خارج 0–100 برسالة عربية ولا يحفظ', () => {
+  it('يرفض نسبة ناظر خارج 0–10 برسالة عربية ولا يحفظ', () => {
     const { result } = renderHook(() => useAccountsSettings({ selectedFY: fy1, accounts: [] }));
     act(() => result.current.handleAdminPercentChange('150'));
     act(() => result.current.handleWaqifPercentChange('abc'));
-    expect(s.error).toHaveBeenCalledWith('نسبة الناظر يجب أن تكون رقماً بين 0 و 100');
-    expect(s.error).toHaveBeenCalledWith('نسبة الواقف يجب أن تكون رقماً بين 0 و 100');
+    expect(s.error).toHaveBeenCalledWith('نسبة الناظر يجب أن تكون رقماً بين 0 و 10');
+    expect(s.error).toHaveBeenCalledWith('نسبة الواقف يجب أن تكون رقماً بين 0 و 10');
     expect(result.current.adminPercent).toBe(12);
   });
 

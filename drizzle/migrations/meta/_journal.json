@@ -295,6 +295,13 @@
       "when": 1795616020879,
       "tag": "0041_voucher_approval_gate_and_alert_email",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796431298743,
+      "tag": "0042_cap_shares_and_gate_accountant_contracts",
+      "breakpoints": true
     }
   ]
 }

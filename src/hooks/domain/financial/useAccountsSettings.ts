@@ -108,8 +108,8 @@ export function useAccountsSettings(params: SettingsParams) {
 
   const handleAdminPercentChange = useCallback((val: string) => {
     const num = parseFloat(val);
-    if (!Number.isFinite(num) || num < 0 || num > 100) {
-      uiNotify.error('نسبة الناظر يجب أن تكون رقماً بين 0 و 100');
+    if (!Number.isFinite(num) || num < 0 || num > 10) {
+      uiNotify.error('نسبة الناظر يجب أن تكون رقماً بين 0 و 10');
       return;
     }
     updateOverride('adminPercent', num);
@@ -118,8 +118,8 @@ export function useAccountsSettings(params: SettingsParams) {
 
   const handleWaqifPercentChange = useCallback((val: string) => {
     const num = parseFloat(val);
-    if (!Number.isFinite(num) || num < 0 || num > 100) {
-      uiNotify.error('نسبة الواقف يجب أن تكون رقماً بين 0 و 100');
+    if (!Number.isFinite(num) || num < 0 || num > 10) {
+      uiNotify.error('نسبة الواقف يجب أن تكون رقماً بين 0 و 10');
       return;
     }
     updateOverride('waqifPercent', num);

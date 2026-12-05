@@ -1,3 +1,4 @@
+import { getPrivateFileBlobUrl } from '@/lib/storage/privateFileUrl';
 /**
  * Data hooks for the waqf bank account section. RLS decides visibility:
  * المستفيد لا يستلم أي صف ما لم يفعّل الناظر الإظهار.
@@ -110,7 +111,5 @@ export const useUploadBankStatement = () => {
 };
 
 export const getBankStatementUrl = async (path: string): Promise<string> => {
-  const { data, error } = await supabase.storage.from(BANK_STATEMENTS_BUCKET).createSignedUrl(path, 120);
-  if (error || !data) throw error ?? new Error('تعذّر إنشاء الرابط');
-  return data.signedUrl;
+  return getPrivateFileBlobUrl(BANK_STATEMENTS_BUCKET, path);
 };

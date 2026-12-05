@@ -70,6 +70,6 @@ describe('انحدار سياسات تخزين الفواتير', () => {
       'utf8',
     );
     expect(shared).toMatch(/getUser\(/);
-    expect(fn).toMatch(/createSignedUrl/);
+    expect(fn).not.toMatch(/createSignedUrl/);
   });
 });

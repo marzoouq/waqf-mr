@@ -1,3 +1,4 @@
+import { getPrivateFileBlobUrl } from '@/lib/storage/privateFileUrl';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { rpc } from '@/lib/api/rpc';
@@ -99,10 +100,8 @@ export const useDeleteEjarDocument = (contractId: string) => {
   });
 };
 
-/** Logs the download server-side, then returns a short-lived signed URL. */
+/** Logs the download server-side, then returns a local blob URL (permission re-checked on every download). */
 export const getEjarDownloadUrl = async (docId: string): Promise<string> => {
   const path = (await rpc('log_contract_document_download', { p_document_id: docId })) as unknown as string;
-  const { data, error } = await supabase.storage.from(CONTRACT_DOCS_BUCKET).createSignedUrl(path, 120);
-  if (error || !data) throw error ?? new Error('تعذّر إنشاء الرابط');
-  return data.signedUrl;
+  return getPrivateFileBlobUrl(CONTRACT_DOCS_BUCKET, path);
 };

@@ -1,3 +1,4 @@
+import { getPrivateFileBlobUrl } from '@/lib/storage/privateFileUrl';
 /**
  * هوكات استعلام سندات الصرف الداخلية (Disbursement Vouchers) — طبقة data نقية.
  * - useDisbursementVouchersByExpense: للناظر/المحاسب (وصول كامل + PII)
@@ -56,15 +57,13 @@ export function useDisbursementVouchersPublicByExpense(expenseId: string | null 
   });
 }
 
-/** ينشئ رابط تنزيل موقع لـ PDF المُعتمد */
+/** ينزّل PDF المُعتمد عبر التحقق من الصلاحية ويعيد رابطاً محلياً */
 export async function getVoucherSignedUrl(pdfPath: string): Promise<string | null> {
-  const { data, error } = await supabase.storage
-    .from('disbursement-vouchers')
-    .createSignedUrl(pdfPath, 60);
-  if (error) {
+  try {
+    return await getPrivateFileBlobUrl('disbursement-vouchers', pdfPath);
+  } catch (error) {
     logger.error('getVoucherSignedUrl failed', error);
     return null;
   }
-  return data?.signedUrl || null;
 }
 
