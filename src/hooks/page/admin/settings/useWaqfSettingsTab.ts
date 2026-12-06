@@ -8,7 +8,7 @@ import { uiNotify } from '@/lib/notify';
 import { useAppSettings, useSetting } from '@/hooks/data/settings/app/useAppSettings';
 import { SAVE_MESSAGES } from '@/lib/messages';
 
-export interface WaqfFieldDef { key: string; label: string }
+export interface WaqfFieldDef { key: string; label: string; maxPercentage?: number }
 
 export const WAQF_FIELDS: WaqfFieldDef[] = [
   { key: 'waqf_name', label: 'اسم الوقف' },
@@ -22,9 +22,9 @@ export const WAQF_FIELDS: WaqfFieldDef[] = [
 ];
 
 export const FINANCIAL_FIELDS: WaqfFieldDef[] = [
-  { key: 'admin_share_percentage', label: 'نسبة الناظر (%)' },
-  { key: 'waqif_share_percentage', label: 'نسبة الواقف (%)' },
-  { key: 'zakat_percentage', label: 'نسبة الزكاة (%)' },
+  { key: 'admin_share_percentage', label: 'نسبة الناظر (%)', maxPercentage: 10 },
+  { key: 'waqif_share_percentage', label: 'نسبة الواقف (%)', maxPercentage: 10 },
+  { key: 'zakat_percentage', label: 'نسبة الزكاة (%)', maxPercentage: 100 },
 ];
 
 export const useWaqfSettingsTab = () => {
@@ -45,13 +45,17 @@ export const useWaqfSettingsTab = () => {
     setFormData((p) => ({ ...p, [key]: value }));
   };
 
-  const validatePercentage = (key: string, label: string, value: string): boolean => {
-    if (!key.endsWith('_percentage')) return true;
-    if (key === 'fiscal_year') return true;
-    if (value.trim() === '' || value.trim() === '0') return true;
-    const num = parseFloat(value);
-    if (!Number.isFinite(num) || num < 0 || num > 100) {
-      uiNotify.error(`${label}: يجب إدخال رقم بين 0 و 100`);
+  const validatePercentage = (field: WaqfFieldDef, value: string): boolean => {
+    if (field.maxPercentage === undefined) return true;
+    const isRequired = field.maxPercentage === 10;
+    if (value === '') {
+      if (!isRequired) return true;
+      uiNotify.error(`${field.label}: يجب إدخال رقم بين 0 و ${field.maxPercentage}؛ أدخل 0 إذا لم توجد حصة`);
+      return false;
+    }
+    const num = Number(value);
+    if (!Number.isFinite(num) || num < 0 || num > field.maxPercentage) {
+      uiNotify.error(`${field.label}: يجب إدخال رقم بين 0 و ${field.maxPercentage}`);
       return false;
     }
     return true;
@@ -73,7 +77,7 @@ export const useWaqfSettingsTab = () => {
       for (const field of allFields) {
         const value = (formData[field.key] || '').trim();
         if (value.length > 500) { uiNotify.error(`${field.label} طويل جداً`); setSaving(false); return; }
-        if (!validatePercentage(field.key, field.label, value)) { setSaving(false); return; }
+        if (!validatePercentage(field, value)) { setSaving(false); return; }
         rows.push({ key: field.key, value, updated_at: now });
       }
       await updateSettingsBatch.mutateAsync(rows);

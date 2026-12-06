@@ -49,7 +49,8 @@ const WaqfSettingsTab = () => {
                 <Input name="waqf_setting" id={`waqf-settings-tab-financial-${f.key}`}
                   type={isPercentField ? 'number' : 'text'}
                   min={isPercentField ? 0 : undefined}
-                  max={isPercentField ? 100 : undefined}
+                  max={f.maxPercentage}
+                  required={f.maxPercentage === 10}
                   step={isPercentField ? '0.1' : undefined}
                   value={formData[f.key] || ''}
                   onChange={(e) => onFieldChange(f.key, e.target.value)}
