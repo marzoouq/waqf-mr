@@ -5,6 +5,7 @@
 import { sendLovableEmail } from "npm:@lovable.dev/email-js";
 import {
   type AnyClient,
+  getSafeEmailContent,
   getRetryAfterSeconds,
   isForbidden,
   isRateLimited,
@@ -110,15 +111,16 @@ export async function processBatch(opts: ProcessBatchOpts): Promise<BatchResult>
     }
 
     try {
+      const emailContent = getSafeEmailContent(payload);
       await sendLovableEmail(
         {
           run_id: payload.run_id,
           to: payload.to,
           from: payload.from,
           sender_domain: payload.sender_domain,
-          subject: payload.subject,
-          html: payload.html,
-          text: payload.text,
+          subject: emailContent.subject,
+          html: emailContent.html,
+          text: emailContent.text,
           purpose: payload.purpose,
           label: payload.label,
           idempotency_key: payload.idempotency_key,

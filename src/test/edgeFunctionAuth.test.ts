@@ -162,7 +162,7 @@ describe('Public edge functions should not require auth headers', () => {
     const { supabase } = await import('@/integrations/supabase/client');
 
     await supabase.functions.invoke('lookup-national-id', {
-      body: { national_id: '1234567890' },
+      body: { national_id: '1234567890', password: 'password123' },
     });
 
     expect(invokeArgs[0]!.functionName).toBe('lookup-national-id');

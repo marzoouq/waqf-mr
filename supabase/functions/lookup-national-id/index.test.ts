@@ -6,6 +6,7 @@ import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.t
 import {
   isValidSaudiNationalId,
   maskEmail,
+  NationalIdRequestSchema,
   normalizeDigits,
   sha256Hex,
 } from "./validation.ts";
@@ -71,4 +72,17 @@ Deno.test("maskEmail يُخفي معظم الجزء المحلي", () => {
 
 Deno.test("maskEmail يرد قيمة محجوبة لمدخل غير بريدي", () => {
   assertEquals(maskEmail("not-an-email"), "***@***");
+});
+
+Deno.test("طلب البحث بالهوية يُرفض بلا كلمة مرور", () => {
+  const result = NationalIdRequestSchema.safeParse({ national_id: VALID_CITIZEN_ID });
+  assertEquals(result.success, false);
+});
+
+Deno.test("طلب الدخول بالهوية يقبل هوية وكلمة مرور صالحتين", () => {
+  const result = NationalIdRequestSchema.safeParse({
+    national_id: VALID_CITIZEN_ID,
+    password: "password123",
+  });
+  assertEquals(result.success, true);
 });

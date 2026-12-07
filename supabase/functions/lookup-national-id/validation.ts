@@ -2,6 +2,13 @@
  * Pure validation helpers for lookup-national-id.
  * دوال نقية قابلة للاختبار بدون شبكة — لا تعتمد على Supabase ولا على البيئة.
  */
+import { z } from "https://esm.sh/zod@3";
+
+/** لا يبدأ البحث الداخلي إلا ضمن محاولة دخول كاملة بكلمة مرور. */
+export const NationalIdRequestSchema = z.object({
+  national_id: z.union([z.string(), z.number()]).transform((v) => String(v)),
+  password: z.string().min(8).max(128),
+});
 
 /** تحويل الأرقام العربية-الهندية والفارسية إلى لاتينية ثم تنظيف المسافات. */
 export function normalizeDigits(raw: string): string {

@@ -15,6 +15,30 @@ export type QueueMessage = {
   enqueued_at?: string;
 };
 
+/**
+ * تنبيهات النظام رسائل تشغيلية ثابتة؛ لا يُقبل HTML وارد من الطابور لهذا النوع.
+ * بذلك لا تتحول أي وسوم قديمة أو مدخلات زائر إلى روابط أو محتوى مضلل.
+ */
+export function getSafeEmailContent(payload: QueueMessage["message"]): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const subject = typeof payload.subject === "string" ? payload.subject : "";
+  if (payload.label === "system_alert") {
+    return {
+      subject,
+      html: '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;padding:16px"><h2>تنبيه من النظام</h2><p>راجع مركز تشخيص النظام &gt; تبويب التنبيهات للاطلاع على التفاصيل.</p></div>',
+      text: "تنبيه من النظام. راجع مركز تشخيص النظام، تبويب التنبيهات، للاطلاع على التفاصيل.",
+    };
+  }
+  return {
+    subject,
+    html: typeof payload.html === "string" ? payload.html : "",
+    text: typeof payload.text === "string" ? payload.text : "",
+  };
+}
+
 export const MAX_RETRIES = 5;
 export const DEFAULT_BATCH_SIZE = 10;
 export const DEFAULT_SEND_DELAY_MS = 200;

@@ -4,6 +4,7 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   type AnyClient,
+  getSafeEmailContent,
   getRetryAfterSeconds,
   isForbidden,
   isRateLimited,
@@ -91,4 +92,31 @@ Deno.test("moveToDlq يستخدم اسم الطابور كقالب عند غيا
 
   await moveToDlq(fake, "transactional_emails", { msg_id: 1, message: { to: "a@b.c" } }, "سبب");
   assertEquals(inserts[0].template_name, "transactional_emails");
+});
+
+Deno.test("بريد تنبيه النظام يتجاهل HTML الوارد وأي رابط مزروع", () => {
+  const content = getSafeEmailContent({
+    label: "system_alert",
+    subject: "تنبيه أمني",
+    html: '<a href="https://malicious.example">اضغط هنا</a><script>alert(1)</script>',
+    text: "نص مضلل",
+  });
+
+  assertEquals(content.subject, "تنبيه أمني");
+  assert(content.html.includes("مركز تشخيص النظام"));
+  assert(!content.html.includes("malicious.example"));
+  assert(!content.html.includes("<script>"));
+  assert(!content.text.includes("نص مضلل"));
+});
+
+Deno.test("محتوى القوالب الأخرى يبقى دون تغيير", () => {
+  const content = getSafeEmailContent({
+    label: "recovery",
+    subject: "استعادة كلمة المرور",
+    html: "<p>رابط الاستعادة</p>",
+    text: "رابط الاستعادة",
+  });
+
+  assertEquals(content.html, "<p>رابط الاستعادة</p>");
+  assertEquals(content.text, "رابط الاستعادة");
 });

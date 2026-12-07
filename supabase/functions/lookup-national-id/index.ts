@@ -1,8 +1,8 @@
 /**
  * lookup-national-id — Pre-auth endpoint (by design).
  *
- * يُستخدم في شاشة تسجيل الدخول لتحويل رقم الهوية إلى بريد إلكتروني
- * ثم (اختيارياً) إجراء مصادقة بكلمة المرور. **لا يوجد JWT في هذه المرحلة**،
+ * يُستخدم في شاشة تسجيل الدخول لإتمام المصادقة برقم الهوية وكلمة المرور.
+ * لا يُسمح بالبحث المستقل بلا كلمة مرور. **لا يوجد JWT في هذه المرحلة**،
  * لذا لا يصحّ استخدام `getUser()`. الحماية تعتمد على:
  *   1) Luhn check لرقم الهوية السعودي (يرفض الأرقام المزيّفة فوراً).
  *   2) Rate limit ثنائي: per-IP (3/5min) + per-national-id (5/hour).
@@ -14,11 +14,11 @@
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { extractClientIp } from "../_shared/client-ip.ts";
-import { z } from "npm:zod@3";
 import { getCorsHeaders } from "../_shared/cors.ts";
 import {
   isValidSaudiNationalId,
   maskEmail,
+  NationalIdRequestSchema,
   normalizeDigits,
   sha256Hex,
 } from "./validation.ts";
@@ -27,12 +27,6 @@ const RATE_LIMIT = 3;
 const RATE_WINDOW_SECONDS = 300;
 const TARGET_RATE_LIMIT = 5;
 const TARGET_RATE_WINDOW_SECONDS = 3600;
-
-// Body schema موحّد — يقبل أرقام عربية/فارسية وكلمة مرور اختيارية.
-const BodySchema = z.object({
-  national_id: z.union([z.string(), z.number()]).transform((v) => String(v)),
-  password: z.string().min(8).max(128).optional(),
-});
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
@@ -100,10 +94,14 @@ Deno.serve(async (req) => {
     const remaining = Math.max(0, RATE_LIMIT - (Number(updatedCount) || 1));
 
     const rawBody = await req.json().catch(() => ({}));
-    const parsed = BodySchema.safeParse(rawBody);
+    const parsed = NationalIdRequestSchema.safeParse(rawBody);
     if (!parsed.success) {
       return new Response(
-        JSON.stringify({ error: "رقم الهوية يجب أن يكون 10 أرقام", remaining }),
+        JSON.stringify({
+          error: "يرجى إدخال رقم الهوية وكلمة المرور",
+          details: parsed.error.flatten().fieldErrors,
+          remaining,
+        }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -204,11 +202,42 @@ Deno.serve(async (req) => {
       await new Promise(r => setTimeout(r, targetDelay - elapsed));
     }
 
-    // Not found — return IDENTICAL structure to prevent user enumeration
-    // المهاجم لا يستطيع التمييز بين "هوية غير مسجلة" و"كلمة مرور خاطئة"
+    // الهوية غير المسجلة وكلمة المرور الخاطئة تردان بالرسالة نفسها.
     if (!email) {
-      // إذا أُرسلت كلمة مرور، نُرجع خطأ عام كأن الهوية موجودة وكلمة المرور خاطئة
-      if (password && typeof password === "string" && password.length >= 8) {
+      return new Response(
+        JSON.stringify({
+          found: true,
+          masked_email: "***@***.com",
+          remaining,
+          auth_error: "بيانات الدخول غير صحيحة",
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // لا يُعاد أي بريد أو جلسة إلا بعد نجاح المصادقة بكلمة المرور.
+    try {
+      // R6 (W5-#11): timeout 5s على auth REST
+      const authCtrl = new AbortController();
+      const authTimer = setTimeout(() => authCtrl.abort(), 5_000);
+      let authResponse: Response;
+      try {
+        authResponse = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": anonKey,
+          },
+          body: JSON.stringify({ email, password }),
+          signal: authCtrl.signal,
+        });
+      } finally {
+        clearTimeout(authTimer);
+      }
+
+      const authData = await authResponse.json();
+
+      if (!authResponse.ok) {
         return new Response(
           JSON.stringify({
             found: true,
@@ -219,89 +248,32 @@ Deno.serve(async (req) => {
           { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      // بدون كلمة مرور — نُرجع نفس الشكل كأن الهوية موجودة
+
       return new Response(
-        JSON.stringify({ found: true, masked_email: "***@***.com", remaining }),
+        JSON.stringify({
+          found: true,
+          masked_email: maskEmail(email),
+          remaining,
+          session: {
+            access_token: authData.access_token,
+            refresh_token: authData.refresh_token,
+          },
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    } catch (_authErr) {
+      // R6 (W5-#7): لا نطبع رسالة المصادقة لأنها قد تحوي email/password fragments
+      console.error("Auth error");
+      return new Response(
+        JSON.stringify({
+          found: true,
+          masked_email: "***@***.com",
+          remaining,
+          auth_error: "خطأ مؤقت في المصادقة",
+        }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-
-    // If password provided, perform server-side authentication
-    if (password && typeof password === "string" && password.length >= 8) {
-      try {
-        // R6 (W5-#11): timeout 5s على auth REST
-        const authCtrl = new AbortController();
-        const authTimer = setTimeout(() => authCtrl.abort(), 5_000);
-        let authResponse: Response;
-        try {
-          authResponse = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "apikey": anonKey,
-            },
-            body: JSON.stringify({ email, password }),
-            signal: authCtrl.signal,
-          });
-        } finally {
-          clearTimeout(authTimer);
-        }
-
-        const authData = await authResponse.json();
-
-        if (!authResponse.ok) {
-          // Return generic error — don't reveal if email exists
-          const errMsg = authData?.error_description || authData?.msg || "";
-          const isInvalidCreds = errMsg.toLowerCase().includes("invalid login credentials");
-          return new Response(
-            JSON.stringify({
-              found: true,
-              masked_email: "***@***.com",
-              remaining,
-              auth_error: isInvalidCreds
-                ? "بيانات الدخول غير صحيحة"
-                : "بيانات الدخول غير صحيحة",
-            }),
-            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        // Auth success — return session tokens (masked email only after successful auth)
-        return new Response(
-          JSON.stringify({
-            found: true,
-            masked_email: maskEmail(email),
-
-            remaining,
-            session: {
-              access_token: authData.access_token,
-              refresh_token: authData.refresh_token,
-            },
-          }),
-          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      } catch (_authErr) {
-        // R6 (W5-#7): لا نطبع رسالة المصادقة لأنها قد تحوي email/password fragments
-        console.error("Auth error");
-        return new Response(
-          JSON.stringify({
-            found: true,
-            masked_email: "***@***.com",
-            remaining,
-            auth_error: "خطأ مؤقت في المصادقة",
-
-          }),
-          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-    }
-
-    // No password provided — return masked email only (never full email)
-    // No password provided — return placeholder (never reveal email pre-auth)
-    return new Response(
-      JSON.stringify({ found: true, masked_email: "***@***.com", remaining }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
 
   } catch {
     const corsHeaders = getCorsHeaders(req);
