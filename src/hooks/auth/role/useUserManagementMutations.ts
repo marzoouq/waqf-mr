@@ -3,7 +3,7 @@
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { uiNotify } from '@/lib/notify';
-import { getSafeErrorMessage } from '@/utils/format/safeErrorMessage';
+import { getAdminOperationMessage as getSafeErrorMessage } from '@/lib/api/adminOperationError';
 import { appSettingsKeys } from '@/lib/queryKeys/appSettingsKeys';
 import { beneficiariesKeys } from '@/lib/queryKeys/beneficiariesKeys';
 import { adminUsersKeys } from '@/lib/queryKeys/adminUsersKeys';

@@ -71,3 +71,4 @@
 - Startup branding: use `public/logo.png` for the splash and derive both PWA icons from it with mask-safe margins. Why: loading and installed-app branding must match the official logo without cropping.
 - Brand mark: system pages and logo fallbacks render `WaqfEmblem` (official `/logo.png`), never a generic icon; `/index` redirects to `/`; guarded by `src/test/legacyBrandingGuard.test.ts`. Why: no screen may show the old identity.
 - Waqf settings percentage inputs and save validation share limits from `FINANCIAL_FIELDS`; required share values are validated before the batch write. Why: rejected percentages must not cause an opaque failure for unrelated waqf details.
+- User-management failures use the function's fixed error-code mapping and preserve its Arabic response through the client; logs contain only the mapped code. Why: explain rejected operations without disclosing credentials or database details.

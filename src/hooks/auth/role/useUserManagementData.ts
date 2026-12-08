@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { invoke } from '@/lib/api/invoke';
 import { ApiError } from '@/lib/api/rpc';
+import { readAdminOperationError } from '@/lib/api/adminOperationError';
 import { STALE_MESSAGING } from '@/lib/queryStaleTime';
 import { useAuth } from '@/hooks/auth/session/useAuthContext';
 import { adminUsersKeys } from '@/lib/queryKeys/adminUsersKeys';
@@ -25,7 +26,7 @@ export const callAdminApi = async (body: Record<string, unknown>) => {
   try {
     return await invoke<Record<string, unknown>>('admin-manage-users', { body });
   } catch (e) {
-    if (e instanceof ApiError) throw Object.assign(new Error(e.message), { cause: e });
+    if (e instanceof ApiError) throw await readAdminOperationError(e);
     throw e;
   }
 };

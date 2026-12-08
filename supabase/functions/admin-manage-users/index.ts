@@ -21,6 +21,7 @@ import { deleteUser } from "./handlers/delete-user.ts";
 import { createUser } from "./handlers/create-user.ts";
 import { bulkCreateUsers } from "./handlers/bulk-create-users.ts";
 import { linkBeneficiary } from "./handlers/link-beneficiary.ts";
+import { getAdminError } from "./errors.ts";
 
 type Handler = (ctx: HandlerContext) => Promise<Response>;
 
@@ -74,17 +75,8 @@ Deno.serve(async (req): Promise<Response> => {
     return await handler({ admin, callerId: user.id, body: parsed.data, corsHeaders });
 
   } catch (error) {
-    const msg = (error as Error).message;
-    console.error("admin-manage-users: request failed");
-    // تعقيم رسالة الخطأ — لا نكشف تفاصيل DB الداخلية للمتصفح
-    const safeMessages: Record<string, string> = {
-      "email and password required": "البريد وكلمة المرور مطلوبان",
-      "userId and role required": "معرف المستخدم والدور مطلوبان",
-      "users array is required": "قائمة المستخدمين مطلوبة",
-      "Maximum 50 users at a time": "الحد الأقصى 50 مستخدماً في المرة",
-    };
-    const safeMsg = safeMessages[msg]
-      || (msg.startsWith("دور غير صالح") || msg.startsWith("لا يمكنك") || msg.startsWith("البريد") || msg.startsWith("كلمة المرور") || msg.startsWith("رقم الهوية") || msg.startsWith("فشل تحديث كلمة") ? msg : "حدث خطأ في العملية");
-    return json({ error: safeMsg }, 400, corsHeaders);
+    const failure = getAdminError(error);
+    console.error("admin-manage-users: request failed", failure.code);
+    return json(failure, 400, corsHeaders);
   }
 });
