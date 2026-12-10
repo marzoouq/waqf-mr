@@ -79,6 +79,13 @@ export function useLoginForm({ signIn }: UseLoginFormParams) {
           nidLockedUntil,
           setNidLockedUntil,
           setNidAttemptsRemaining,
+        }, {
+          ...uiNotify,
+          error: (message, options) => {
+            setServerError(message);
+            if (options) uiNotify.error(message, options);
+            else uiNotify.error(message);
+          },
         });
         return;
       }

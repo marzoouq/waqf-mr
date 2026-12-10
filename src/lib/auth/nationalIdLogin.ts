@@ -4,23 +4,13 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { invoke } from '@/lib/api/invoke';
-import { ApiError } from '@/lib/api/rpc';
+import { readNationalIdLoginError, type NidResponse } from '@/lib/auth/nationalIdLoginError';
 import { uiNotify } from '@/lib/notify';
 import type { AppNotify } from '@/lib/notify';
 import { logAccessEvent } from '@/lib/services/accessLogService';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { normalizeArabicDigits } from '@/utils/format/normalizeDigits';
 import { safeSessionSet } from '@/lib/storage';
-
-interface NidResponse {
-  error?: string;
-  remaining?: number;
-  retry_after?: number;
-  found?: boolean;
-  masked_email?: string;
-  auth_error?: string;
-  session?: { access_token: string; refresh_token: string };
-}
 
 interface NidLoginState {
   nidLockedUntil: number | null;
@@ -59,8 +49,12 @@ export async function handleNationalIdLogin(
     return false;
   }
 
-  // invoke() مع treatDataErrorAsFailure:false للحفاظ على نمط Edge Function الذي
-  // يعيد 200 + { error, retry_after, remaining } في حالات rate-limit/validation.
+  if (password.length < 8 || password.length > 128) {
+    notify.error('كلمة المرور يجب أن تكون بين 8 و128 حرفاً');
+    return false;
+  }
+
+  // نقرأ أخطاء HTTP والجسم الناجح بالمسار نفسه دون إعادة محاولة طلب حساس.
   // maxAttempts:1 — endpoint حساس مع rate limiting، لا يجوز إعادة المحاولة تلقائياً.
   let data: NidResponse;
   try {
@@ -70,19 +64,7 @@ export async function handleNationalIdLogin(
       { maxAttempts: 1, treatDataErrorAsFailure: false },
     );
   } catch (e) {
-    // أخطاء النقل/الشبكة. ملاحظة: 429 من Edge قد لا يصل body في data
-    // (يذهب إلى error.context). هذه هشاشة قائمة قبل الترحيل.
-    const msg = e instanceof ApiError ? e.message : '';
-    if (msg.includes('تم تجاوز حد المحاولات')) {
-      const lockTime = Date.now() + 180 * 1000;
-      setNidLockedUntil(lockTime);
-      safeSessionSet(STORAGE_KEYS.NID_LOCKED_UNTIL, String(lockTime));
-      setNidAttemptsRemaining(0);
-      notify.error('تم تجاوز حد المحاولات. يرجى الانتظار 180 ثانية');
-      return false;
-    }
-    notify.error('حدث خطأ في الاتصال، يرجى المحاولة مرة أخرى');
-    return false;
+    data = await readNationalIdLoginError(e);
   }
 
   // معالجة rate-limit ضمن الجسم (200 + error + retry_after)
@@ -101,6 +83,9 @@ export async function handleNationalIdLogin(
       notify.error(`تم تجاوز حد المحاولات. يرجى الانتظار ${retryAfter} ثانية`);
       return false;
     }
+    if (data.remaining !== undefined) setNidAttemptsRemaining(data.remaining);
+    notify.error(data.error);
+    return false;
   }
 
   if (data?.remaining !== undefined) {

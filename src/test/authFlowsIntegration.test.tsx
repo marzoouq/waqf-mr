@@ -42,6 +42,7 @@ vi.mock('@/lib/services/accessLogService', () => ({ logAccessEvent: vi.fn() }));
 vi.mock('@/lib/auth/nationalIdLogin', () => ({ handleNationalIdLogin: vi.fn() }));
 
 import { useLoginForm } from '@/hooks/auth/flows/useLoginForm';
+import { handleNationalIdLogin } from '@/lib/auth/nationalIdLogin';
 import { useChangePassword } from '@/hooks/auth/flows/useChangePassword';
 import { usePasswordResetRequest } from '@/hooks/auth/flows/usePasswordResetRequest';
 import { useResetPassword } from '@/hooks/auth/flows/useResetPassword';
@@ -103,6 +104,24 @@ describe('useLoginForm — تسجيل الدخول بالبريد', () => {
     expect(signIn).not.toHaveBeenCalled();
     expect(result.current.fieldErrors.email).toBeTruthy();
     expect(result.current.fieldErrors.password).toBeTruthy();
+  });
+
+  it('يحفظ سبب رفض الدخول بالهوية في حالة النموذج', async () => {
+    vi.mocked(handleNationalIdLogin).mockImplementationOnce(async (_id, _password, _state, notify) => {
+      notify?.error('رقم الهوية غير صالح');
+      return false;
+    });
+    const { result } = renderHook(() => useLoginForm({ signIn: vi.fn() }));
+    act(() => {
+      result.current.setLoginMethod('national_id');
+      result.current.setNationalId('1234567890');
+      result.current.setLoginPassword('Password123!');
+    });
+    await act(async () => {
+      await result.current.handleSignIn({ preventDefault: () => {} } as React.FormEvent);
+    });
+    expect(result.current.serverError).toBe('رقم الهوية غير صالح');
+    expect(result.current.isLoading).toBe(false);
   });
 });
 

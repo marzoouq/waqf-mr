@@ -51,7 +51,7 @@ const NationalIdField = forwardRef<HTMLInputElement, NationalIdFieldProps>(
             )}
             <span>
               {attemptsRemaining === 0
-                ? 'تم تجاوز حد المحاولات — يرجى الانتظار دقيقتين'
+                ? 'تم تجاوز حد المحاولات'
                 : `المحاولات المتبقية: ${attemptsRemaining}`}
             </span>
           </div>
