@@ -27,12 +27,13 @@ export function c14n(xml: string): string {
   c = c.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
 
   // 4. Expand self-closing tags: <tag attr="val"/> → <tag attr="val"></tag>
-  c = c.replace(/<([a-zA-Z][a-zA-Z0-9:._-]*)((?:\s+[^>]*?)?)\/>/g, (_m, tag, attrs) => {
+  // التعبير خطي: فراغ واحد ثم محارف ليست < أو > — لا تكرارات متداخلة تسبب تراجعاً تربيعياً
+  c = c.replace(/<([a-zA-Z][a-zA-Z0-9:._-]*)((?:\s[^<>]*?)?)\/>/g, (_m, tag, attrs) => {
     return `<${tag}${attrs}></${tag}>`;
   });
 
   // 5. Sort attributes within each opening tag
-  c = c.replace(/<([a-zA-Z][a-zA-Z0-9:._-]*)((\s+[^>]*?)?)\s*>/g, (_m, tag, attrsStr) => {
+  c = c.replace(/<([a-zA-Z][a-zA-Z0-9:._-]*)(\s[^<>]*)?>/g, (_m, tag, attrsStr) => {
     if (!attrsStr || !attrsStr.trim()) return `<${tag}>`;
 
     // Parse attributes

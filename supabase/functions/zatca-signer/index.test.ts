@@ -10,10 +10,10 @@ function c14n(xml: string): string {
   c = c.replace(/<\?xml[^?]*\?>\s*/g, "");
   c = c.replace(/<!--[\s\S]*?-->/g, "");
   c = c.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  c = c.replace(/<([a-zA-Z][a-zA-Z0-9:._-]*)((?:\s+[^>]*?)?)\/>/g, (_m: string, tag: string, attrs: string) => {
+  c = c.replace(/<([a-zA-Z][a-zA-Z0-9:._-]*)((?:\s[^<>]*?)?)\/>/g, (_m: string, tag: string, attrs: string) => {
     return `<${tag}${attrs}></${tag}>`;
   });
-  c = c.replace(/<([a-zA-Z][a-zA-Z0-9:._-]*)((\s+[^>]*?)?)\s*>/g, (_m: string, tag: string, attrsStr: string) => {
+  c = c.replace(/<([a-zA-Z][a-zA-Z0-9:._-]*)(\s[^<>]*)?>/g, (_m: string, tag: string, attrsStr: string) => {
     if (!attrsStr || !attrsStr.trim()) return `<${tag}>`;
     const attrRegex = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)="([^"]*)"/g;
     const attrs: Array<{ name: string; value: string }> = [];

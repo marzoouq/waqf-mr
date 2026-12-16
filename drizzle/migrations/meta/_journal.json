@@ -302,6 +302,13 @@
       "when": 1796431298743,
       "tag": "0042_cap_shares_and_gate_accountant_contracts",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797435800737,
+      "tag": "0043_harden_queue_dashboard_shares_and_ip_logging",
+      "breakpoints": true
     }
   ]
 }

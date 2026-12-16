@@ -361,3 +361,15 @@ Deno.test("buildUBL — standard invoice has buyer PostalAddress", () => {
   assertStringIncludes(buyerSection, "<cbc:StreetName>شارع فرعي</cbc:StreetName>");
   assertStringIncludes(buyerSection, "<cbc:CityName>جدة</cbc:CityName>");
 });
+
+Deno.test("buildUBL — رقم المبنى يُهرَّب ويُحدّ طوله", () => {
+  // حارس انحدار: قيمة الإعدادات كانت تُدرج في XML بلا تهريب
+  const xml = buildUBL({
+    ...baseInvoice,
+    line_items: [{ name: "إيجار", quantity: 1, unit_price: 1000, vat_rate: 15 }],
+  }, { ...defaultSettings, business_address_building: "<x" + " ".repeat(5000) + "&" }, "");
+  assertEquals(xml.includes("<x "), false);
+  const building = xml.split("<cbc:BuildingNumber>")[1]?.split("</cbc:BuildingNumber>")[0] ?? "";
+  assertEquals(building.startsWith("&lt;x"), true);
+  assertEquals(building.length <= 40, true);
+});

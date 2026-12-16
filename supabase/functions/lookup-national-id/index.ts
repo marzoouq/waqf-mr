@@ -6,7 +6,7 @@
  * لذا لا يصحّ استخدام `getUser()`. الحماية تعتمد على:
  *   1) Luhn check لرقم الهوية السعودي (يرفض الأرقام المزيّفة فوراً).
  *   2) Rate limit ثنائي: per-IP (3/5min) + per-national-id (5/hour).
- *   3) Fixed/progressive delay لمنع timing enumeration.
+ *   3) محاولة مصادقة واحدة في كل الحالات + مهلة ثابتة بعدها لمنع timing enumeration.
  *   4) ردود متطابقة (found:true دائماً) لمنع user enumeration.
  *   5) RPCs مع `SECURITY DEFINER` فقط — لا `SERVICE_ROLE_KEY`.
  *
@@ -27,6 +27,8 @@ const RATE_LIMIT = 3;
 const RATE_WINDOW_SECONDS = 300;
 const TARGET_RATE_LIMIT = 5;
 const TARGET_RATE_WINDOW_SECONDS = 3600;
+/** أدنى زمن للرد بعد البحث والمصادقة معاً — يساوي بين المسارين */
+const MIN_RESPONSE_MS = 1200;
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
@@ -157,8 +159,7 @@ Deno.serve(async (req) => {
 
 
 
-    // Fixed delay to prevent timing-based enumeration
-    const fixedDelay = 300;
+    // بداية القياس للمهلة الثابتة التي تُطبَّق قبل الرد
     const startTime = Date.now();
 
     let email: string | null = null;
@@ -181,41 +182,18 @@ Deno.serve(async (req) => {
       );
     }
 
-    // تسجيل البحث الناجح قبل التأخير الثابت — كي لا يطول مسار «موجود» عن «غير موجود»
-    if (email) {
-      try {
-        await supabase.rpc('log_access_event', {
-          p_event_type: 'national_id_lookup',
-          p_metadata: { ip: clientIp, found: true },
-        });
-      } catch {
-        // لا نفشل الطلب بسبب التسجيل
-      }
-    }
+    // المسار واحد للهوية المسجلة وغير المسجلة: محاولة مصادقة واحدة دائماً
+    // (ببريد وهمي غير قابل للتسليم عند غياب الهوية)، ثم مهلة ثابتة قبل الرد،
+    // فلا يكشف زمن الاستجابة ولا عدد الجولات وجود رقم الهوية.
+    const authEmail = email ?? `unknown-${idHash.slice(0, 24)}@login.invalid`;
+    const invalidCredentials = {
+      found: true,
+      masked_email: "***@***.com",
+      remaining,
+      auth_error: "بيانات الدخول غير صحيحة",
+    };
+    let responseBody: Record<string, unknown> = invalidCredentials;
 
-    // Ensure consistent response time regardless of result
-    const elapsed = Date.now() - startTime;
-    // Progressive delay: base 300ms + 200ms per attempt used
-    const progressiveDelay = fixedDelay + ((RATE_LIMIT - remaining) * 200);
-    const targetDelay = Math.max(fixedDelay, progressiveDelay);
-    if (elapsed < targetDelay) {
-      await new Promise(r => setTimeout(r, targetDelay - elapsed));
-    }
-
-    // الهوية غير المسجلة وكلمة المرور الخاطئة تردان بالرسالة نفسها.
-    if (!email) {
-      return new Response(
-        JSON.stringify({
-          found: true,
-          masked_email: "***@***.com",
-          remaining,
-          auth_error: "بيانات الدخول غير صحيحة",
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // لا يُعاد أي بريد أو جلسة إلا بعد نجاح المصادقة بكلمة المرور.
     try {
       // R6 (W5-#11): timeout 5s على auth REST
       const authCtrl = new AbortController();
@@ -228,29 +206,18 @@ Deno.serve(async (req) => {
             "Content-Type": "application/json",
             "apikey": anonKey,
           },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email: authEmail, password }),
           signal: authCtrl.signal,
         });
       } finally {
         clearTimeout(authTimer);
       }
 
-      const authData = await authResponse.json();
+      const authData = await authResponse.json().catch(() => ({}));
 
-      if (!authResponse.ok) {
-        return new Response(
-          JSON.stringify({
-            found: true,
-            masked_email: "***@***.com",
-            remaining,
-            auth_error: "بيانات الدخول غير صحيحة",
-          }),
-          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      return new Response(
-        JSON.stringify({
+      // لا يُعاد أي بريد أو جلسة إلا بعد نجاح المصادقة بكلمة المرور لهوية مسجلة.
+      if (email && authResponse.ok && authData?.access_token) {
+        responseBody = {
           found: true,
           masked_email: maskEmail(email),
           remaining,
@@ -258,22 +225,25 @@ Deno.serve(async (req) => {
             access_token: authData.access_token,
             refresh_token: authData.refresh_token,
           },
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+        };
+      }
     } catch (_authErr) {
       // R6 (W5-#7): لا نطبع رسالة المصادقة لأنها قد تحوي email/password fragments
       console.error("Auth error");
-      return new Response(
-        JSON.stringify({
-          found: true,
-          masked_email: "***@***.com",
-          remaining,
-          auth_error: "خطأ مؤقت في المصادقة",
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      responseBody = { ...invalidCredentials, auth_error: "خطأ مؤقت في المصادقة" };
     }
+
+    // مهلة ثابتة تُحتسب بعد اكتمال كل العمل: الحد الأدنى + تصاعد حسب المحاولات
+    const targetDelay = MIN_RESPONSE_MS + ((RATE_LIMIT - remaining) * 200);
+    const elapsed = Date.now() - startTime;
+    if (elapsed < targetDelay) {
+      await new Promise(r => setTimeout(r, targetDelay - elapsed));
+    }
+
+    return new Response(
+      JSON.stringify(responseBody),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
 
   } catch {
     const corsHeaders = getCorsHeaders(req);

@@ -101,9 +101,10 @@ export function buildUBL(
   const crn = settings.commercial_registration_number || "";
   const sellerName = escapeXml(settings.waqf_name || "");
   const streetName = escapeXml(settings.business_address_street || "");
-  const buildingNumber = settings.business_address_building || "";
+  // قيم العنوان تُهرَّب وتُحدّ طولاً قبل إدراجها في XML
+  const buildingNumber = escapeXml(String(settings.business_address_building || "").trim().slice(0, 32));
   const cityName = escapeXml(settings.business_address_city || "");
-  const postalZone = settings.business_address_postal_code || "";
+  const postalZone = escapeXml(String(settings.business_address_postal_code || "").trim().slice(0, 32));
   const districtName = escapeXml(settings.business_address_district || "");
 
   // --- Invoice data ---

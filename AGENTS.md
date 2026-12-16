@@ -74,3 +74,6 @@
 - User-management failures use the function's fixed error-code mapping and preserve its Arabic response through the client; logs contain only the mapped code. Why: explain rejected operations without disclosing credentials or database details.
 - National-ID login reads HTTP error bodies through its allowlisted error adapter and honors server retry_after without automatic retries. Why: validation and throttling must not appear as network failures or expose server details.
 - Mounted-state refs reset on effect setup as well as cleanup. Why: StrictMode effect replay must not leave login buttons permanently loading.
+- Email queue RPCs (`read_email_batch`, `delete_email`, `move_to_dlq`) and `get_dashboard_full_summary` are service_role-only; the app reaches them through edge functions that verify the role. Why: definer functions with caller-chosen arguments must not be callable from the browser.
+- `log_access_event` takes the visitor IP from the gateway header and ignores a client-sent `ip_address` unless the caller is service_role. Why: a forged address must not get someone else blocked.
+- Account shares are validated against the year's income/expense ledger in `guard_account_shares`; `upsert_tenant_payment` never creates income. Why: shares must follow recorded money, not caller-supplied totals.
