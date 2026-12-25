@@ -48,7 +48,7 @@ Deno.serve(async (req): Promise<Response> => {
     ) => {
       await admin.rpc("log_access_event", {
         p_event_type: allowed ? "invoice_download" : "invoice_download_denied",
-        p_email: user.email ?? undefined,
+        // التدقيق بمعرّف المستخدم دون حفظ بريد شخصي.
         p_user_id: user.id,
         p_target_path: `invoices/${file_path}`,
         p_device_info: req.headers.get("user-agent")?.substring(0, 255) ?? undefined,

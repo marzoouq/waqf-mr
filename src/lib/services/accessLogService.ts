@@ -38,7 +38,7 @@ export const logAccessEvent = async (event: {
 
     await rpc('log_access_event', {
       p_event_type: event.event_type,
-      p_email: event.email ?? undefined,
+      // معرّف المستخدم يكفي للتدقيق؛ لا نرسل البريد إلى السجل الدائم.
       p_user_id: event.user_id ?? undefined,
       p_target_path: event.target_path ?? undefined,
       p_device_info: navigator.userAgent?.substring(0, 500) ?? undefined,

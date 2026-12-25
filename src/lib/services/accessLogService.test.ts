@@ -46,6 +46,16 @@ describe('logAccessEvent', () => {
     });
   });
 
+  it.each(['login_failed', 'login_success'] as const)('لا يرسل البريد إلى سجل الوصول عند %s', async (eventType) => {
+    const email = 'private-person@example.test';
+    await logAccessEvent({ event_type: eventType, email, user_id: 'u-1' });
+
+    const params = rpcMock.mock.calls[0]![1];
+    expect(params).not.toHaveProperty('p_email');
+    expect(JSON.stringify(params)).not.toContain(email);
+    expect(params.p_user_id).toBe('u-1');
+  });
+
   it('يحذف حقل IP عند عدم توفره بدل إرسال قيمة فارغة', async () => {
     ipValue = null;
     await logAccessEvent({ event_type: 'logout' });
