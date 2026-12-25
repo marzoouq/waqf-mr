@@ -3318,6 +3318,7 @@ export type Database = {
       }
       bank_section_visible: { Args: { _user_id: string }; Returns: boolean }
       bank_statement_visible: { Args: { _user_id: string }; Returns: boolean }
+      bylaws_published: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_access_file: {
         Args: {
           _action: string

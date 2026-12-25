@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Plus, Link, IdCard } from 'lucide-react';
 import { getNationalIdError } from '@/utils/format/validateNationalId';
 import { IBAN_SA_REGEX, SAUDI_PHONE_REGEX } from '@/utils/validation/index';
+import { useAuth } from '@/hooks/auth/session/useAuthContext';
 
 export type { BeneficiaryFormData } from '@/types/forms/beneficiary';
 import type { BeneficiaryFormData } from '@/types/forms/beneficiary';
@@ -29,6 +30,9 @@ const validateIBAN = (v: string) => !v || IBAN_SA_REGEX.test(v.replace(/\s/g, ''
 
 const BeneficiaryFormDialog = ({ isOpen, setIsOpen, formData, setFormData, isEditing, isPending, availableUsers, onSubmit, onReset }: BeneficiaryFormDialogProps) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // ربط المستفيد بحساب مستخدم مقصور على الناظر (يُفرض في قاعدة البيانات أيضاً)
+  const { role } = useAuth();
+  const canLinkAccount = role === 'admin';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,14 +90,14 @@ const BeneficiaryFormDialog = ({ isOpen, setIsOpen, formData, setFormData, isEdi
             <Input name="national_id" id="beneficiary-form-dialog-field-6" value={formData.national_id} onChange={(e) => setFormData({ ...formData, national_id: e.target.value.replace(/\D/g, '') })} placeholder="1234567890" dir="ltr" maxLength={10} />
             {errors.national_id && <p className="text-xs text-destructive">{errors.national_id}</p>}
           </div>
-          <div className="space-y-2">
+          {canLinkAccount && <div className="space-y-2">
             <Label htmlFor="beneficiary-form-dialog-select-1" className="flex items-center gap-2"><Link className="w-4 h-4" />ربط بحساب مستخدم</Label>
             <NativeSelect id="beneficiary-form-dialog-select-1" value={formData.user_id || '__none__'}
               onValueChange={(value) => setFormData({ ...formData, user_id: value === '__none__' ? '' : value })}
               options={userOptions}
             />
             <p className="text-xs text-muted-foreground">اختر حساب المستفيد لربطه بملفه الشخصي</p>
-          </div>
+          </div>}
           <div className="space-y-2"><Label htmlFor="beneficiary-form-dialog-field-7">ملاحظات</Label><Input name="notes" id="beneficiary-form-dialog-field-7" value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder="ملاحظات إضافية" maxLength={500} /></div>
           <div className="flex gap-2 pt-4">
             <Button type="submit" className="flex-1 gradient-primary" disabled={isPending}>{isEditing ? 'تحديث' : 'إضافة'}</Button>
