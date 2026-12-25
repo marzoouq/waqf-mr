@@ -92,4 +92,17 @@ describe('useWaqfSettingsTab percentage validation', () => {
       expect.objectContaining({ key: 'zakat_percentage', value: '100' }),
     ]));
   });
+
+  it('يرفض رفع نسبة الناظر فوق المعتمدة ويسمح بخفضها', async () => {
+    mocks.settings = { ...mocks.settings, admin_share_percentage: '7' };
+    const { result } = renderHook(useWaqfSettingsTab);
+    act(() => result.current.onFieldChange('admin_share_percentage', '8'));
+    await act(async () => { await result.current.handleSave(); });
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining('لا يمكن رفع نسبة الناظر'));
+
+    act(() => result.current.onFieldChange('admin_share_percentage', '6'));
+    await act(async () => { await result.current.handleSave(); });
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+  });
 });

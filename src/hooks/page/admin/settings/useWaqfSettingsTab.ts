@@ -72,6 +72,13 @@ export const useWaqfSettingsTab = () => {
         setSaving(false);
         return;
       }
+      // حصة الناظر تُخفَّض من التطبيق ولا تُرفع (يُفرض في قاعدة البيانات أيضاً) — نرفض قبل الدفعة
+      const savedAdmin = Number(settings?.['admin_share_percentage'] ?? '');
+      if (Number.isFinite(savedAdmin) && adminVal > savedAdmin) {
+        uiNotify.error(`لا يمكن رفع نسبة الناظر من داخل التطبيق؛ النسبة المعتمدة ${savedAdmin}%`);
+        setSaving(false);
+        return;
+      }
       const now = new Date().toISOString();
       const rows: { key: string; value: string; updated_at: string }[] = [];
       for (const field of allFields) {
