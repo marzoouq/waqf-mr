@@ -28,7 +28,6 @@ describe('logAccessEvent', () => {
 
     expect(mockRpc).toHaveBeenCalledWith('log_access_event', {
       p_event_type: 'login_success',
-      p_email: 'test@test.com',
       p_user_id: 'u1',
       p_target_path: '/dashboard',
       p_device_info: expect.any(String),
@@ -44,7 +43,6 @@ describe('logAccessEvent', () => {
 
     expect(mockRpc).toHaveBeenCalledWith('log_access_event', expect.objectContaining({
       p_event_type: 'logout',
-      p_email: undefined,
       p_user_id: undefined,
       p_target_path: undefined,
       p_metadata: { session_id: expect.any(String) },

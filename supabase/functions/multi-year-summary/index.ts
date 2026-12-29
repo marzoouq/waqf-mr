@@ -8,6 +8,7 @@
 import { z } from "npm:zod@3";
 import { getCorsHeaders } from "../_shared/cors.ts";
 import { authenticate } from "../_shared/auth.ts";
+import { denyUnlessYearSummaryAllowed } from "../_shared/section-guard.ts";
 
 declare const Deno: {
   env: { get: (key: string) => string | undefined };
@@ -30,7 +31,11 @@ Deno.serve(async (req) => {
       parseJsonBody: true,
     });
     if ("error" in auth) return auth.error;
-    const { admin, body } = auth as typeof auth & { body: unknown };
+    const { admin, user, body } = auth as typeof auth & { body: unknown };
+
+    // القراءة بصلاحية الخادم تتجاوز سياسات الجداول، فيُفحص إذن الأقسام هنا
+    const denied = await denyUnlessYearSummaryAllowed(admin, user.id, jsonHeaders);
+    if (denied) return denied;
 
     const parsed = RequestSchema.safeParse(body);
     if (!parsed.success) {
